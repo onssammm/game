@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>문해력 쑥쑥! 게임</title>
+    <style>
+        /* (3) 디자인 컨셉: 초록색 테마 & 통통 튀는 스타일 */
+        :root {
+            --primary-green: #22c55e;
+            --dark-green: #15803d;
+            --light-green: #f0fdf4;
+            --bg-color: #f8fafc;
+        }
+
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            background-color: var(--light-green);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            color: #1e293b;
+        }
+
+        #game-container {
+            background: white;
+            width: 90%;
+            max-width: 450px;
+            border-radius: 30px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            border: 4px solid #dcfce7;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 통통 튀는 애니메이션 */
+        @keyframes bounceIn {
+            0% { transform: scale(0.9); opacity: 0; }
+            60% { transform: scale(1.05); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .animate-bounce {
+            animation: bounceIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* 게이지 바 */
+        .timer-container {
+            width: 100%;
+            height: 12px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        #timer-bar {
+            width: 100%;
+            height: 100%;
+            background: var(--primary-green);
+            transition: width 1s linear, background-color 0.3s;
+        }
+
+        /* 지문 및 문제 스타일 */
+        .passage {
+            background: #f1f5f9;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: left;
+            margin-bottom: 20px;
+            line-height: 1.6;
+            font-size: 1.05rem;
+            border-left: 5px solid var(--primary-green);
+        }
+
+        .question {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        /* 버튼 스타일 */
+        .option-btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 15px;
+            background: white;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .option-btn:hover {
+            border-color: var(--primary-green);
+            background: var(--light-green);
+        }
+
+        .option-btn.correct {
+            background-color: #dcfce7;
+            border-color: #22c55e;
+            color: #15803d;
+        }
+
+        .option-btn.wrong {
+            background-color: #fee2e2;
+            border-color: #ef4444;
+            color: #991b1b;
+        }
+
+        .start-btn {
+            background: var(--primary-green);
+            color: white;
+            padding: 15px 40px;
+            border: none;
+            border-radius: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 6px 0 var(--dark-green);
+            transition: all 0.1s;
+        }
+
+        .start-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 var(--dark-green);
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="game-container" class="animate-bounce">
+    <div id="start-screen">
+        <div style="font-size: 4rem; margin-bottom: 20px;">📖</div>
+        <h1 style="color: var(--dark-green); margin-bottom: 10px;">문해력 테스트</h1>
+        <p style="color: #64748b; margin-bottom: 30px;">짧은 글을 읽고 정답을 찾아보세요!<br>초록색 게이지가 다 줄어들기 전에 풀어야 해요.</p>
+        <button class="start-btn" onclick="startGame()">도전 시작!</button>
+    </div>
+
+    <div id="play-screen" class="hidden">
+        <div class="timer-container">
+            <div id="timer-bar"></div>
+        </div>
+        <div id="quiz-content">
+            <div class="passage" id="passage-text">지문이 로드 중입니다...</div>
+            <div class="question" id="question-text">질문이 로드 중입니다...</div>
+            <div id="options-container"></div>
+        </div>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h2 style="font-size: 1.5rem;">테스트 결과</h2>
+        <div id="final-score" style="font-size: 3.5rem; font-weight: 900; color: var(--primary-green); margin: 20px 0;">0점</div>
+        <div id="result-message" style="background: var(--light-green); padding: 20px; border-radius: 15px; margin-bottom: 25px; line-height: 1.5;"></div>
+        <button class="start-btn" style="background: #334155; box-shadow: 0 6px 0 #1e293b;" onclick="location.reload()">다시 하기</button>
+    </div>
+</div>
+
+<script>
+    // 1. 문제 데이터셋
+    const quizData = [
+        {
+            passage: "토끼는 아주 빨리 달릴 수 있습니다. 하지만 거북이는 느릿느릿 걸어갑니다. 둘은 경주를 하기로 했습니다.",
+            question: "글의 내용으로 보아 누가 더 빠를까요?",
+            options: ["거북이", "토끼", "달팽이", "호랑이"],
+            answer: 1
+        },
+        {
+            passage: "오늘은 날씨가 무척 덥습니다. 지수는 시원한 아이스크림을 먹으러 편의점에 갔습니다.",
+            question: "지수가 편의점에 간 이유는 무엇인가요?",
+            options: ["잠을 자기 위해서", "공부를 하기 위해서", "아이스크림을 먹으려고", "친구를 만나려고"],
+            answer: 2
+        },
+        {
+            passage: "우리가 내뱉는 숨에는 이산화탄소가 들어있습니다. 나무는 이 이산화탄소를 마시고 우리에게 필요한 산소를 줍니다.",
+            question: "나무가 우리에게 주는 고마운 선물은 무엇인가요?",
+            options: ["이산화탄소", "산소", "흙", "먼지"],
+            answer: 1
+        }
+    ];
+
+    let currentIdx = 0;
+    let score = 0;
+    let timeLeft = 15;
+    let timerInterval;
+
+    const startScreen = document.getElementById('start-screen');
+    const playScreen = document.getElementById('play-screen');
+    const resultScreen = document.getElementById('result-screen');
+    const timerBar = document.getElementById('timer-bar');
+
+    function startGame() {
+        startScreen.classList.add('hidden');
+        playScreen.classList.remove('hidden');
+        loadQuiz();
+    }
+
+    function loadQuiz() {
+        if (currentIdx >= quizData.length) {
+            showResult();
+            return;
+        }
+
+        const data = quizData[currentIdx];
+        document.getElementById('passage-text').innerText = data.passage;
+        document.getElementById('question-text').innerText = data.question;
+        
+        const optionsContainer = document.getElementById('options-container');
+        optionsContainer.innerHTML = '';
+        
+        data.options.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn animate-bounce';
+            btn.innerText = `${i+1}. ${opt}`;
+            btn.onclick = () => checkAnswer(i);
+            optionsContainer.appendChild(btn);
+        });
+
+        resetTimer();
+    }
+
+    function resetTimer() {
+        clearInterval(timerInterval);
+        timeLeft = 15;
+        timerBar.style.width = '100%';
+        timerBar.style.backgroundColor = 'var(--primary-green)';
+        
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            timerBar.style.width = (timeLeft / 15) * 100 + '%';
+            
+            if (timeLeft <= 5) {
+                timerBar.style.backgroundColor = '#ef4444';
+            }
+            
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                checkAnswer(-1); // 시간 초과
+            }
+        }, 1000);
+    }
+
+    function checkAnswer(selected) {
+        clearInterval(timerInterval);
+        const correct = quizData[currentIdx].answer;
+        const btns = document.querySelectorAll('.option-btn');
+        
+        btns.forEach((btn, i) => {
+            btn.disabled = true;
+            if (i === correct) btn.classList.add('correct');
+            else if (i === selected) btn.classList.add('wrong');
+        });
+
+        if (selected === correct) {
+            score += (20 + timeLeft);
+        }
+
+        setTimeout(() => {
+            currentIdx++;
+            loadQuiz();
+        }, 1500);
+    }
+
+    function showResult() {
+        playScreen.classList.add('hidden');
+        resultScreen.classList.remove('hidden');
+        document.getElementById('final-score').innerText = score + "점";
+        
+        let msg = "";
+        if (score >= 80) msg = "당신은 <strong>문해력 천재!</strong><br>글의 핵심을 파악하는 능력이 매우 뛰어납니다.";
+        else if (score >= 40) msg = "<strong>참 잘했어요!</strong><br>조금만 더 집중해서 읽으면 완벽해질 거예요.";
+        else msg = "<strong>차근차근 연습해봐요!</strong><br>매일 한 문장씩 읽다 보면 실력이 쑥쑥 자랄 거예요.";
+        
+        document.getElementById('result-message').innerHTML = msg;
+    }
+</script>
+
+</body>
+</html>
